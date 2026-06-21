@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Snus Tracker</title>
+    
+    <!-- Apple Home Screen App Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Snus Counter">
+    
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-color: #3b82f6;
+            --accent-used: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 50px 20px 20px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+            margin-bottom: 5px;
+        }
+
+        .stats {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            background: var(--card-bg);
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        /* 20 Box Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            width: 100%;
+            max-width: 400px;
+            margin-bottom: 30px;
+        }
+
+        .pouch-box {
+            aspect-ratio: 1;
+            background-color: var(--card-bg);
+            border: 2px solid #334155;
+            border-radius: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .pouch-box.used {
+            background-color: var(--accent-used);
+            border-color: var(--accent-used);
+            color: var(--bg-color);
+            transform: scale(0.95);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .controls {
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            flex: 1;
+            background-color: #334155;
+            color: var(--text-main);
+            border: none;
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button.reset-btn {
+            background-color: #ef4444;
+        }
+
+        /* History Log Section */
+        .log-container {
+            width: 100%;
+            max-width: 400px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 15px;
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        .log-container h3 {
+            font-size: 1rem;
+            margin-bottom: 10px;
+            color: var(--text-muted);
+            border-bottom: 1px solid #334155;
+            padding-bottom: 5px;
+        }
+
+        .log-item {
+            font-size: 0.85rem;
+            padding: 6px 0;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            justify-content: space-between;
+            color: #cbd5e1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Snus Tracker</h1>
+        <div class="stats" id="counter-display">Used: 0 / 20</div>
+    </div>
+
+    <!-- The 20 Pouches Grid -->
+    <div class="grid" id="pouch-grid"></div>
+
+    <div class="controls">
+        <button class="reset-btn" onclick="resetCan()">Reset Pack</button>
+    </div>
+
+    <div class="log-container">
+        <h3>History (Current Pack)</h3>
+        <div id="log-list"></div>
+    </div>
+
+    <script>
+        const TOTAL_POUCHES = 20;
+        let appState = {
+            usedCount: 0,
+            history: []
+        };
+
+        // Load saved session from LocalStorage
+        if (localStorage.getItem('snusTrackerState')) {
+            appState = JSON.parse(localStorage.getItem('snusTrackerState'));
+        }
+
+        const gridContainer = document.getElementById('pouch-grid');
+        const counterDisplay = document.getElementById('counter-display');
+        const logList = document.getElementById('log-list');
+
+        function saveState() {
+            localStorage.setItem('snusTrackerState', JSON.stringify(appState));
+        }
+
+        function updateUI() {
+            counterDisplay.innerText = `Used: ${appState.usedCount} / ${TOTAL_POUCHES}`;
+            
+            gridContainer.innerHTML = '';
+            for (let i = 1; i <= TOTAL_POUCHES; i++) {
+                const box = document.createElement('div');
+                box.classList.add('pouch-box');
+                box.innerText = i;
+                
+                if (i <= appState.usedCount) {
+                    box.classList.add('used');
+                }
+
+                box.onclick = () => logPouch(i);
+                gridContainer.appendChild(box);
+            }
+
+            logList.innerHTML = '';
+            if (appState.history.length === 0) {
+                logList.innerHTML = '<div class="log-item" style="color: #64748b;">No snus logged yet.</div>';
+            } else {
+                [...appState.history].reverse().forEach(item => {
+                    const logItem = document.createElement('div');
+                    logItem.classList.add('log-item');
+                    logItem.innerHTML = `<span>Snus #${item.number}</span> <span>${item.time}</span>`;
+                    logList.appendChild(logItem);
+                });
+            }
+        }
+
+        function logPouch(number) {
+            if (number === appState.usedCount + 1) {
+                appState.usedCount++;
+                
+                const now = new Date();
+                const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' (' + now.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ')';
+                
+                appState.history.push({
+                    number: appState.usedCount,
+                    time: timeString
+                });
+                
+                saveState();
+                updateUI();
+            }
+        }
+
+        function resetCan() {
+            if (confirm("Start a fresh pack? This resets the 20 boxes and clears the current history.")) {
+                appState.usedCount = 0;
+                appState.history = [];
+                saveState();
+                updateUI();
+            }
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>
